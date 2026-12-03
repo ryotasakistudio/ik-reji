@@ -2119,7 +2119,6 @@ async function renderAssistantQR(content) {
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementById('auth-screen').style.display!=='none')doLogin();});
 
 // ======= TOKEN AUTO LOGIN (アシスタント) =======
 (async () => {
@@ -2143,15 +2142,24 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.getElementB
   const params = new URLSearchParams(location.search);
   if (params.get('token')) return;
   const saved = localStorage.getItem('ik_session');
-  if (!saved) return;
-  try {
-    const { user, isAssistant } = JSON.parse(saved);
-    currentUser = user;
-    appData = await loadUserData(user.id);
-    enterApp(isAssistant);
-  } catch(e) {
-    localStorage.removeItem('ik_session');
+  if (saved) {
+    try {
+      const { user, isAssistant } = JSON.parse(saved);
+      currentUser = user;
+      appData = await loadUserData(user.id);
+      enterApp(isAssistant);
+      return;
+    } catch(e) {
+      localStorage.removeItem('ik_session');
+    }
   }
+  // セッションなし → アーティスト選択を直接表示
+  const { data: profiles } = await supabase.from('profiles').select('id, artist_name').order('artist_name');
+  const list = document.getElementById('artist-list');
+  list.innerHTML = (profiles || []).map(p =>
+    `<button onclick="selectArtist('${p.id}','${p.artist_name.replace(/'/g,"\\'")}\')" style="width:100%;padding:0.875rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:1rem;font-family:inherit;cursor:pointer;font-weight:600;text-align:left">${p.artist_name}</button>`
+  ).join('');
+  showAuthCard('artist-select');
 })();
 </script>
 </body>
